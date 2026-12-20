@@ -58,51 +58,61 @@
       </div>
       <div class="step">
         <div class="phone"><canvas data-glsl="s2" aria-label="Polar UVs with a twirl"></canvas></div>
-        <p>2. Into polar UVs with a small twirl</p>
-        <label>Twirl <input type="range" data-u="twirl" min="0" max="3" step="0.01" value="0.8"></label>
+        <p>2. Twirl, then into polar UVs</p>
+        <label>Twirl <input type="range" data-u="twirl" min="-10" max="10" step="0.01" value="0"></label>
       </div>
       <div class="step">
         <div class="phone"><canvas data-glsl="s3" aria-label="Indexed length steps"></canvas></div>
-        <p>3. Indexed length steps: floor polarUV.x</p>
-        <label>Steps <input type="range" data-u="steps" min="2" max="30" step="1" value="10"></label>
+        <p>3. Indexed length steps: floor(length * circle scale)</p>
+        <label>Circle scale <input type="range" data-u="steps" min="1" max="15" step="0.1" value="5"></label>
       </div>
       <div class="step">
         <div class="phone"><canvas data-glsl="s4" aria-label="Steps plus the y component"></canvas></div>
         <p>4. Add the y component of the UVs</p>
-        <label>Offset per step <input type="range" data-u="offset" min="0" max="0.5" step="0.005" value="0.13"></label>
+        <label>Static offset per step <input type="range" data-u="offset" min="-1" max="1" step="0.005" value="-0.275"></label>
       </div>
       <div class="step">
         <div class="phone"><canvas data-glsl="s6" aria-label="Lightning arms"></canvas></div>
-        <p>5. Repeat the angle into lightning arms: fract(angle * arms)</p>
-        <label>Lightning amount <input type="range" data-u="arms" min="1" max="16" step="1" value="4"></label>
-        <label>Width <input type="range" data-u="boltWidth" min="0.05" max="0.9" step="0.01" value="0.35"></label>
+        <p>5. Repeat the angle into lightning arms: step(width, 1 - fract(angle * arms))</p>
+        <label>Lightning amount <input type="range" data-u="arms" min="1" max="16" step="1" value="3"></label>
+        <label>Width <input type="range" data-u="boltWidth" min="0" max="1" step="0.01" value="0.5"></label>
       </div>
       <div class="step">
         <div class="phone"><canvas data-glsl="s7" aria-label="The full shader in the blue card drop tier, with animated circles"></canvas></div>
-        <p>6. All together: the blue card drop tier, plus the circles animation</p>
-        <label>Rings <input type="range" data-u="rings" min="2" max="20" step="1" value="5"></label>
-        <label>Speed <input type="range" data-u="speed" min="0" max="2" step="0.01" value="0.5"></label>
-        <label>Width <input type="range" data-u="width" min="0.02" max="0.25" step="0.005" value="0.05"></label>
+        <p>6. All together: colours, noise and the circles, in the blue card drop tier</p>
+        <label>Circle amount <input type="range" data-u="rings" min="0.1" max="3" step="0.01" value="0.89"></label>
+        <label>Circle speed <input type="range" data-u="speed" min="-2" max="2" step="0.01" value="-0.68"></label>
+        <label>Circle width <input type="range" data-u="width" min="0.01" max="0.5" step="0.005" value="0.07"></label>
       </div>
     </div>
 <script type="x-shader/x-fragment" id="glsl-helpers">
+// a port of the game's CardDropBackGroundShader graph. Every slider is one of its parameters, and
+// the defaults are the blue (second) card drop tier from DropCardUnpackScreen, so step 6 starts out
+// exactly as in game; each slider carries into every later step
 const float TAU = 6.2831853;
-// polar UVs: x = distance from centre, y = angle 0..1; twirl bends the angle by distance
-vec2 polar(vec2 uv, float tw) {
-  uv.x *= aspect;
-  float r = length(uv);
-  float a = atan(uv.y, uv.x) / TAU + 0.5;
-  return vec2(r, fract(a + r * tw + t * 0.05));
-}
-// the chain: each step builds on the one before, so its sliders carry into every later step
 uniform float offsetX, offsetY, twirl, steps, offset;
-vec2 centred(vec2 uv) { return uv - vec2(offsetX, offsetY); }               // 1
-vec2 polarUV(vec2 uv) { return polar(centred(uv), twirl); }                 // 2
-float stepIndex(vec2 uv) { return floor(polarUV(uv).x * steps); }           // 3
-vec2 steppedUV(vec2 uv) {                                                   // 4
-  vec2 p = polarUV(uv);
-  return vec2(p.x, fract(p.y + stepIndex(uv) * offset));
+// 1. screen position, centred to -1..1 and made square
+vec2 centred(vec2 uv) { return uv - vec2(offsetX, offsetY); }
+// 2. Twirl node, then Polar Coordinates: x = length, y = angle (-0.5..0.5 turns, from +y)
+vec2 polarUV(vec2 uv) {
+  vec2 p = centred(uv) * 2.0;
+  p.x *= aspect;
+  float ang = twirl * length(p);
+  p = vec2(cos(ang) * p.x - sin(ang) * p.y, sin(ang) * p.x + cos(ang) * p.y);
+  return vec2(length(p), atan(p.x, p.y) / TAU);
 }
+// 3. Circle Scale: polar length * 2 * scale, floored into rings
+float radius(vec2 uv) { return polarUV(uv).x * 2.0 * steps; }
+float stepIndex(vec2 uv) { return floor(radius(uv)); }
+// 4. each ring turns its angle by the static offset (game: SteppedAmount * StaticOffset * 500),
+//    and the whole thing spins at 2 * speed (0.05) a second
+vec2 steppedUV(vec2 uv) {
+  vec2 p = polarUV(uv);
+  return vec2(p.x, p.y + (stepIndex(uv) * offset + t * 0.1) / 3.0);
+}
+// linear colour in, sRGB out (the game renders in linear space)
+vec3 srgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+vec3 lin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 </script>
 <script type="x-shader/x-fragment" id="s1">
 // move the centre point; red = x past it, green = y past it
@@ -111,42 +121,53 @@ vec3 frag(vec2 uv) { return vec3(clamp(centred(uv) * 2.0, 0.0, 1.0), 0.0); }
 <script type="x-shader/x-fragment" id="s2">
 vec3 frag(vec2 uv) {
   vec2 p = polarUV(uv);
-  return vec3(min(p.x * 4.0, 1.0), p.y, 0.0);
+  return vec3(min(p.x * 0.6, 1.0), fract(p.y), 0.0);
 }
 </script>
 <script type="x-shader/x-fragment" id="s3">
-vec3 frag(vec2 uv) { return vec3(1.0 - stepIndex(uv) / steps); }
+vec3 frag(vec2 uv) { return vec3(fract(1.0 - stepIndex(uv) / (steps * 2.4))); }
 </script>
 <script type="x-shader/x-fragment" id="s4">
-vec3 frag(vec2 uv) { return vec3(steppedUV(uv).y); }
+vec3 frag(vec2 uv) { return vec3(fract(steppedUV(uv).y)); }
 </script>
 <script type="x-shader/x-fragment" id="s6">
 uniform float arms, boltWidth;
-// repeat the stepped angle into arms (whole number keeps it seamless); distance from .5 of each
-// repeat is the arm, and neighbouring steps disagree on where it sits, so its edge is a stair
+// Lightning Amount repeats the angle into arms; the line layer is step(width, 1 - fract)
 vec3 frag(vec2 uv) {
-  float d = abs(fract(steppedUV(uv).y * arms) - 0.5) * 2.0;
-  return vec3(1.0 - smoothstep(boltWidth - 0.04, boltWidth + 0.04, d));
+  float g = fract(steppedUV(uv).y * arms);
+  return vec3(step(boltWidth, 1.0 - g));
 }
 </script>
 <script type="x-shader/x-fragment" id="s7">
-// the whole shader, coloured like the blue (second) card drop tier from the game's
-// DropCardUnpackScreen; its shape follows every slider in steps 1-5, plus the rings here
+// the whole graph in the blue tier: background, lines that switch to the noise colour where
+// gradient noise is under NoiseWidth, plus the additive rings (their three settings are the sliders)
 uniform float rings, speed, width, arms, boltWidth;
-const vec3 BG = vec3(0.0235, 0.7216, 1.0);
-const vec3 LINES = vec3(0.0, 0.8471, 1.0);
-const vec3 NOISE = vec3(0.4627, 1.0, 0.8471);
-const vec3 CIRCLE = vec3(0.0941, 0.4627, 0.4431);
+vec2 gdir(vec2 p) {
+  p = mod(p, 289.0);
+  float x = mod((34.0 * p.x + 1.0) * p.x, 289.0) + p.y;
+  x = mod((34.0 * x + 1.0) * x, 289.0);
+  x = fract(x / 41.0) * 2.0 - 1.0;
+  return normalize(vec2(x - floor(x + 0.5), abs(x) - 0.5));
+}
+float gnoise(vec2 p) {   // Unity's Gradient Noise node
+  vec2 ip = floor(p), fp = fract(p);
+  float d00 = dot(gdir(ip), fp), d01 = dot(gdir(ip + vec2(0.0, 1.0)), fp - vec2(0.0, 1.0));
+  float d10 = dot(gdir(ip + vec2(1.0, 0.0)), fp - vec2(1.0, 0.0)), d11 = dot(gdir(ip + 1.0), fp - 1.0);
+  fp = fp * fp * fp * (fp * (fp * 6.0 - 15.0) + 10.0);
+  return mix(mix(d00, d01, fp.y), mix(d10, d11, fp.y), fp.x) + 0.5;
+}
 vec3 frag(vec2 uv) {
-  vec2 p = polarUV(uv);
-  float idx = stepIndex(uv);
-  float d = abs(fract(steppedUV(uv).y * arms) - 0.5) * 2.0;
-  float bolt = 1.0 - smoothstep(boltWidth - 0.04, boltWidth + 0.04, d);
-  vec3 col = mix(BG * 0.55, BG, mod(idx, 2.0) * 0.35 + 0.65);
-  col = mix(col, mix(LINES, NOISE, 0.5), bolt);
-  float r = abs(fract(p.x * rings - t * speed) - 0.5);
-  col += CIRCLE * 2.0 * (1.0 - smoothstep(width * 0.4, width, r));
-  return col;
+  vec3 BG = lin(vec3(0.0235294, 0.7215686, 1.0));
+  vec3 LINES = lin(vec3(0.0, 0.8470588, 1.0));
+  vec3 NOISE = lin(vec3(0.4627451, 1.0, 0.8470588));
+  vec3 CIRCLE = lin(vec3(0.0941177, 0.4627451, 0.4431373));
+  float R = radius(uv);
+  float lines = step(boltWidth, 1.0 - fract(steppedUV(uv).y * arms));
+  float noise = step(gnoise(vec2(R * 0.002, polarUV(uv).y * arms) * 5.0), 0.41);
+  vec3 col = mix(BG, mix(LINES, NOISE, noise), lines);
+  float f = fract(R * rings + t * speed);
+  col += min(CIRCLE * 0.77 * step(f, width - 1e-4) * step(0.0, f), 1.0);
+  return srgb(col);
 }
 </script>
     <figcaption>The tiered backgrounds are one screen-space shader built in layers, with parameters that give each tier its own look. Drag the sliders to play with each step.</figcaption>
