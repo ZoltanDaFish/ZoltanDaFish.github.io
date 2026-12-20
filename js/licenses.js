@@ -6,7 +6,6 @@
 // Shaders are ports of DriverLicense_HoloGrapihc and DriverLicense_HueShift; both read the license's world
 // normal, which swings with DrivingLicenseViewSecondIdleAnimation (a 12 s loop, ±13° yaw, ±4° pitch).
 // Max-level badges use BadgeLevel5 (the hue-shift shader over Badge_Level_5_Holo_Texture), as in the game.
-// Clicking a license opens it on its own over a 90% black backdrop, with sharper textures (hd/).
 (function () {
   const grid = document.querySelector('canvas[data-licenses]');
   if (!grid) return;
@@ -21,12 +20,6 @@
   const FRAME = { x: -560, y: -230, w: 1120, h: 690 };
   const CAM = 3200;          // camera distance in license units: gentle perspective on the turn
   const GAP = 0.06;          // gap between cards, as a fraction of a cell
-  const NAMES = {
-    NightCity: 'Night City', ThrowUpKrod: 'K-Rod throw-up', BlueThrowUp: 'Blue throw-up', CruiseTicket: 'Cruise ticket',
-    Mountain: 'Mountain', LoveLetter: 'Love letter', MotherBoard: 'Motherboard', Circles: 'Holographic circles',
-    Map: 'Map', Popcorn: 'Popcorn', SubwayCard: 'Subway card', CinemaTicket: 'Cinema ticket',
-    Ace: 'Ace', Dice: 'Dice', PistonPop: 'Piston Pop', GasStation: 'Gas station',
-  };
 
   const VERT = `#version 300 es
 in vec4 a;                 // x, y in license units; u, v
@@ -153,8 +146,7 @@ void main() { vec4 c = texture(tex, uv); o = vec4(toSrgb(c.rgb / max(c.a, 1e-5))
   const phase = li => still ? li * 1.7 + 2.5 : li * 2.3;
   const cols = () => grid.clientWidth < 640 ? 2 : grid.clientWidth < 1000 ? 3 : 4;
 
-  // one WebGL renderer per canvas: the grid draws every license, the zoom view one
-  function renderer(canvas, hd) {
+    function renderer(canvas) {
     const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false, alpha: true });
     function program(vs, fs) {
       const p = gl.createProgram();
@@ -200,7 +192,7 @@ void main() { vec4 c = texture(tex, uv); o = vec4(toSrgb(c.rgb / max(c.a, 1e-5))
           ok(textures[id] = t);
         };
         img.onerror = fail;
-        img.src = base + (hd && info.hd || info.src);
+        img.src = base + info.src;
       });
     }
     const texturesOf = draws => [...new Set(draws.flatMap(d => [d.tex, d.stencil, d.holo]).filter(i => i >= 0))];
@@ -299,7 +291,7 @@ void main() { vec4 c = texture(tex, uv); o = vec4(toSrgb(c.rgb / max(c.a, 1e-5))
       gl.uniform1i(u.tex, 0); gl.uniform1i(u.shineTex, 1); gl.uniform1i(u.holoTex, 2);
       // units -> ndc, with square pixels: ky = kx * w / h
       const cellW = 2 / ncols, cellH = 2 / rows;
-      const gap = list.length > 1 ? GAP : 0.02;
+      const gap = GAP;
       const kx = (1 - gap) * Math.min(cellW / FRAME.w, (cellH / FRAME.h) * (h / w)), ky = kx * w / h;
       const ox = FRAME.x + FRAME.w / 2, oy = FRAME.y + FRAME.h / 2;   // keep the frame centred in its cell
 
@@ -356,99 +348,26 @@ void main() { vec4 c = texture(tex, uv); o = vec4(toSrgb(c.rgb / max(c.a, 1e-5))
     return { draw, load };
   }
 
-  // ---------- the grid, with a button over every license ----------
-  const wrap = document.createElement('div');
-  wrap.className = 'licenses-wrap';
-  grid.replaceWith(wrap);
-  wrap.append(grid);
-  const buttons = document.createElement('div');
-  buttons.className = 'licenses-buttons';
-  wrap.append(buttons);
 
-  let gridView, zoomView, ready = false, visible = false, all = [];
+  // ---------- the grid ----------
+  let gridView, ready = false, visible = false, all = [];
   function layout() {
     const c = cols(), rows = Math.ceil(all.length / c);
     const want = `${c * FRAME.w} / ${rows * FRAME.h}`;
     if (grid.style.aspectRatio !== want) grid.style.aspectRatio = want;
-    buttons.style.gridTemplateColumns = `repeat(${c}, 1fr)`;
     return c;
   }
 
   async function init() {
     data = await fetch(base + 'licenses.json').then(r => r.json());
     all = data.licenses.map((_, i) => i);
-    try { gridView = renderer(grid, false); } catch (e) { console.error('licenses', e.message); return; }
-    data.licenses.forEach((l, i) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.setAttribute('aria-label', `Zoom into the ${NAMES[l.id] || l.id} license`);
-      b.addEventListener('click', () => open(i, b));
-      buttons.append(b);
-    });
+    try { gridView = renderer(grid); } catch (e) { console.error('licenses', e.message); return; }
     layout();
     await gridView.load(all);
     ready = true;
     if (still) gridView.draw(0, all, layout());
   }
-
-  // ---------- zoom ----------
-  let modal, zoomCanvas, zoomed = -1, zoomReady = -1, returnFocus;
-  function buildModal() {
-    modal = document.createElement('div');
-    modal.className = 'license-modal';
-    modal.setAttribute('role', 'dialog');
-    modal.setAttribute('aria-modal', 'true');
-    modal.hidden = true;
-    zoomCanvas = document.createElement('canvas');
-    zoomCanvas.setAttribute('role', 'img');
-    const close = document.createElement('button');
-    close.type = 'button';
-    close.className = 'license-modal-close';
-    close.setAttribute('aria-label', 'Close');
-    close.textContent = '×';
-    close.addEventListener('click', shut);
-    modal.append(zoomCanvas, close);
-    // a click anywhere but the license itself closes it
-    modal.addEventListener('click', e => { if (e.target === modal) shut(); });
-    addEventListener('keydown', e => { if (e.key === 'Escape' && zoomed >= 0) shut(); });
-    document.body.append(modal);
-    zoomView = renderer(zoomCanvas, true);
-  }
-  function sizeZoom() {
-    const k = Math.min(innerWidth * 0.94 / FRAME.w, innerHeight * 0.9 / FRAME.h) * 0.8;
-    zoomCanvas.style.width = `${Math.round(FRAME.w * k)}px`;
-    zoomCanvas.style.height = `${Math.round(FRAME.h * k)}px`;
-  }
-  async function open(i, from) {
-    if (!modal) buildModal();
-    returnFocus = from;
-    zoomed = i;
-    const name = NAMES[data.licenses[i].id] || data.licenses[i].id;
-    modal.setAttribute('aria-label', `${name} driver license`);
-    zoomCanvas.setAttribute('aria-label', `${name} driver license, zoomed in`);
-    sizeZoom();
-    modal.hidden = false;
-    document.documentElement.classList.add('license-open');
-    modal.querySelector('.license-modal-close').focus();
-    // the backdrop comes up at once; the license as soon as its textures are in
-    zoomReady = -1;
-    const ctx = zoomCanvas.getContext('webgl2');
-    ctx.clearColor(0, 0, 0, 0); ctx.clear(ctx.COLOR_BUFFER_BIT);
-    await zoomView.load([i]);
-    if (zoomed !== i) return;
-    zoomReady = i;
-    zoomView.draw(performance.now(), [i], 1);
-  }
-  function shut() {
-    zoomed = zoomReady = -1;
-    modal.hidden = true;
-    document.documentElement.classList.remove('license-open');
-    returnFocus?.focus();
-  }
-  addEventListener('resize', () => {
-    if (zoomed >= 0) { sizeZoom(); if (zoomReady === zoomed) zoomView.draw(performance.now(), [zoomed], 1); }
-    if (ready && still && visible) gridView.draw(0, all, layout());
-  });
+  addEventListener('resize', () => { if (ready && still && visible) gridView.draw(0, all, layout()); });
 
   // load when the grid is a screen away; animate only what is on screen, at 30fps like the cards
   new IntersectionObserver((entries, obs) => {
@@ -464,8 +383,7 @@ void main() { vec4 c = texture(tex, uv); o = vec4(toSrgb(c.rgb / max(c.a, 1e-5))
     (function frame(now) {
       if (now - last > 30) {
         last = now;
-        if (zoomed >= 0) { if (zoomReady === zoomed) zoomView.draw(now, [zoomed], 1); }
-        else if (ready && visible) gridView.draw(now, all, layout());
+        if (ready && visible) gridView.draw(now, all, layout());
       }
       requestAnimationFrame(frame);
     })(performance.now());

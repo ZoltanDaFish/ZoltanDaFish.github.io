@@ -299,51 +299,8 @@ figure > .label { text-align: center; margin-bottom: 32px; }
   letter-spacing: .04em;
   color: var(--muted);
 }
-/* live driver licenses: one canvas, the script sets its aspect for 4, 3 or 2 columns,
-   with a transparent button over each license that opens it zoomed */
+/* live driver licenses: one canvas, the script sets its aspect for 4, 3 or 2 columns */
 canvas.licenses { display: block; width: 100%; aspect-ratio: 4480 / 2760; }
-.licenses-wrap { position: relative; }
-.licenses-buttons { position: absolute; inset: 0; display: grid; grid-auto-rows: 1fr; }
-.licenses-buttons button {
-  appearance: none;
-  border: 0;
-  padding: 0;
-  margin: 3%;
-  background: none;
-  border-radius: 6%;
-  cursor: zoom-in;
-}
-.licenses-buttons button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
-.license-modal {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, .9);
-  cursor: zoom-out;
-}
-.license-modal[hidden] { display: none; }
-.license-modal canvas { display: block; cursor: default; }
-.license-modal-close {
-  position: absolute;
-  top: 12px;
-  right: 16px;
-  appearance: none;
-  border: 0;
-  background: none;
-  color: #fff;
-  font-family: inherit;
-  font-size: 40px;
-  font-weight: 300;
-  line-height: 1;
-  padding: 4px 10px;
-  cursor: pointer;
-}
-.license-modal-close:focus-visible { outline: 2px solid #fff; }
-/* the gutter kept by scrollbar-gutter takes the root background, so tint it like the backdrop */
-html.license-open { overflow: hidden; background: color-mix(in srgb, #000 90%, var(--bg)); }
 .row video, figure > video { display: block; width: 100%; height: auto; background: #000; }
 .phone::after {
   content: "";
