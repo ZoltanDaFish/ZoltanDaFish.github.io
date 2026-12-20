@@ -163,7 +163,8 @@ vec3 frag(vec2 uv) {
   vec3 CIRCLE = lin(vec3(0.0941177, 0.4627451, 0.4431373));
   float R = radius(uv);
   float lines = step(boltWidth, 1.0 - fract(steppedUV(uv).y * arms));
-  float noise = step(gnoise(vec2(R * 0.002, polarUV(uv).y * arms) * 5.0), 0.41);
+  // Noise Generation Speed is 0 on the material; a little time here keeps the noise drifting
+  float noise = step(gnoise(vec2(R * 0.002 + t * 0.1, polarUV(uv).y * arms) * 5.0), 0.41);
   vec3 col = mix(BG, mix(LINES, NOISE, noise), lines);
   float f = fract(R * rings + t * speed);
   col += min(CIRCLE * 0.77 * step(f, width - 1e-4) * step(0.0, f), 1.0);
