@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
 <script>try{if(localStorage.getItem("theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
-<link rel="stylesheet" href="../style.css?v=43abc234">
+<link rel="stylesheet" href="../style.css?v=daad7760">
 </head>
 <body>
 <canvas class="ascii" aria-hidden="true"></canvas>
@@ -34,6 +34,25 @@
   <figure class="hero">
     <video src="../video/vfx-1.mp4" poster="../video/vfx-1.jpg" width="1280" height="740" autoplay muted loop playsinline preload="metadata" aria-label="Explosion effect in the arena"></video>
     <figcaption>Explosion built on a custom shader. Shuriken particle data is passed through custom vertex streams to drive the color lerp.</figcaption>
+  </figure>
+  <!-- live VAT playback of a crowd character from the game's files (see js/vat.js) -->
+  <figure class="vat" data-vat="../images/vfx/vat/">
+    <div class="vat-stage">
+      <canvas aria-label="Low-poly crowd character, animated by its vertex animation texture. Drag to turn it."></canvas>
+      <div class="vat-textures">
+        <div class="vat-tex"><img src="../images/vfx/vat/nacho/vat.png" width="256" height="128" alt="Position VAT: one column per vertex, one row per frame"><span class="vat-playhead"></span></div>
+        <p>Position offsets</p>
+        <div class="vat-tex"><img src="../images/vfx/vat/nacho/vnrm.png" width="256" height="128" alt="Normal VAT, laid out the same way"><span class="vat-playhead"></span></div>
+        <p>Normals</p>
+      </div>
+    </div>
+    <div class="vat-picker" role="group" aria-label="Crowd character"></div>
+    <div class="vat-controls">
+      <button type="button" class="vat-play" aria-pressed="false">Play</button>
+      <input type="range" class="vat-scrub" min="0" max="0" step="1" value="0" aria-label="Frame">
+      <output class="vat-frame">Frame 1</output>
+    </div>
+    <figcaption>VAT crowds: 256 vertices with the animation baked into two small textures, one column per vertex and one row per frame. The vertex shader reads its row and moves each vertex, so a whole stadium plays for the price of a texture lookup. Modeling and animation by Kobi Levi.</figcaption>
   </figure>
   <figure class="hero" style="max-width:900px">
     <video src="../video/vfx-2.mp4" poster="../video/vfx-2.jpg" width="900" height="790" autoplay muted loop playsinline preload="metadata" aria-label="Power-up effects lined up in the arena"></video>
@@ -63,5 +82,6 @@
 <footer class="next"><a href="trailz.html">← Trailz</a><a href="blocky-block-worlds.html">Blocky Block Worlds →</a></footer>
 <script src="../js/theme.js?v=129fc5a3" defer></script>
 <script src="../js/ascii.js?v=4d5c533b" defer></script>
+<script src="../js/vat.js?v=e23d5dcc" defer></script>
 </body>
 </html>
