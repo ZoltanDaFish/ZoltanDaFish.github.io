@@ -19,15 +19,18 @@
 in vec3 pos; in vec3 nrm; in vec2 uv0; in vec2 uv1;
 uniform sampler2D vat, vnrm;
 uniform float frame;
+uniform float rows;      // rows in the original texture; the files are cropped to the animated ones
 uniform vec3 vmin, vmax;
 uniform mat4 mvp;
 uniform float yaw;
 out vec2 uv; out vec3 n;
 void main() {
   ivec2 size = textureSize(vat, 0);
-  // the game's VatCore: uv1.y moves down one row per frame
+  // the game's VatCore: uv1.y moves down one row per frame. Counted from the top, that row is
+  // (1 - uv1.y) * rows + frame; the texture was uploaded flipped, so texel rows count from the bottom
+  float top = floor((1.0 - uv1.y) * rows + frame);
   ivec2 px = ivec2(clamp(uv1.x * float(size.x), 0.0, float(size.x - 1)),
-                   clamp((uv1.y - frame / float(size.y)) * float(size.y), 0.0, float(size.y - 1)));
+                   clamp(float(size.y) - 1.0 - top, 0.0, float(size.y - 1)));
   vec3 p = pos + mix(vmin, vmax, texelFetch(vat, px, 0).rgb);
   n = texelFetch(vnrm, px, 0).rgb * 2.0 - 1.0;
   uv = uv0;
@@ -125,8 +128,7 @@ void main() {
     const c = await loadCharacter(id);
     meta = c.meta; tex = c.tex; count = meta.indices; LOOP = meta.loop;
     gl.bindVertexArray(c.vao);
-    imgs[0].src = base + id + '/vat.png';
-    imgs[1].src = base + id + '/vnrm.png';
+    imgs.forEach((img, i) => { img.width = meta.width; img.height = meta.loop; img.src = base + id + (i ? '/vnrm.png' : '/vat.png'); });
     picker.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === id));
     scrub.max = LOOP - 1;
     frame = 0;
@@ -164,6 +166,7 @@ void main() {
     const u = n => gl.getUniformLocation(prog, n);
     gl.uniformMatrix4fv(u('mvp'), false, matrix(w / h, yaw, pitch, meta.bounds));
     gl.uniform1f(u('frame'), Math.floor(frame));
+    gl.uniform1f(u('rows'), meta.height);
     gl.uniform3fv(u('vmin'), meta.min);
     gl.uniform3fv(u('vmax'), meta.max);
     gl.uniform3f(u('light'), 0.5, 0.8, 0.6);
@@ -175,7 +178,7 @@ void main() {
     gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
     // the row being read, on the textures beside the model
     const f = Math.floor(frame);
-    heads.forEach(hd => { hd.style.top = `${(f + 0.5) / meta.height * 100}%`; });
+    heads.forEach(hd => { hd.style.top = `${(f + 0.5) / LOOP * 100}%`; });
     scrub.value = f;
     readout.textContent = `Frame ${f + 1} / ${LOOP}`;
   }
