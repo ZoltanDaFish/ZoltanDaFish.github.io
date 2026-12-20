@@ -81,7 +81,7 @@
         <div class="phone"><canvas data-glsl="s7" aria-label="The full shader in the blue card drop tier, with animated circles"></canvas></div>
         <p>6. All together: colours, noise and the circles, in the blue card drop tier</p>
         <label>Circle amount <input type="range" data-u="rings" min="0.1" max="3" step="0.01" value="0.89"></label>
-        <label>Circle speed <input type="range" data-u="speed" min="-2" max="2" step="0.01" value="-0.68"></label>
+        <label>Circle opacity <input type="range" data-u="circleOpacity" min="0" max="1" step="0.01" value="0.77"></label>
         <label>Circle width <input type="range" data-u="width" min="0.01" max="0.5" step="0.005" value="0.07"></label>
       </div>
     </div>
@@ -141,7 +141,7 @@ vec3 frag(vec2 uv) {
 <script type="x-shader/x-fragment" id="s7">
 // the whole graph in the blue tier: background, lines that switch to the noise colour where
 // gradient noise is under NoiseWidth, plus the additive rings (their three settings are the sliders)
-uniform float rings, speed, width, arms, boltWidth;
+uniform float rings, circleOpacity, width, arms, boltWidth;
 vec2 gdir(vec2 p) {
   p = mod(p, 289.0);
   float x = mod((34.0 * p.x + 1.0) * p.x, 289.0) + p.y;
@@ -166,8 +166,8 @@ vec3 frag(vec2 uv) {
   // Noise Generation Speed is 0 on the material; a little time here keeps the noise drifting
   float noise = step(gnoise(vec2(R * 0.002 + t * 0.1, polarUV(uv).y * arms) * 5.0), 0.41);
   vec3 col = mix(BG, mix(LINES, NOISE, noise), lines);
-  float f = fract(R * rings + t * speed);
-  col += min(CIRCLE * 0.77 * step(f, width - 1e-4) * step(0.0, f), 1.0);
+  float f = fract(R * rings + t * -0.68);   // CircleSpeed
+  col += min(CIRCLE * circleOpacity * step(f, width - 1e-4) * step(0.0, f), 1.0);
   return srgb(col);
 }
 </script>
