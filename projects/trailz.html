@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
 <script>try{if(localStorage.getItem("theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
-<link rel="stylesheet" href="../style.css?v=d89602cd">
+<link rel="stylesheet" href="../style.css?v=f500dbf3">
 </head>
 <body>
 <canvas class="ascii" aria-hidden="true"></canvas>
@@ -155,8 +155,8 @@ vec3 frag(vec2 uv) {
   </figure>
 
   <figure>
-    <!-- placeholder from PDF, swap for source -->
-    <img src="../images/trailz/licenses.jpg" width="2000" height="1031" alt="Driver license skins" loading="lazy">
+    <!-- every license is rendered live from the game's prefabs, textures and shaders (see js/licenses.js) -->
+    <canvas class="licenses" data-licenses="../images/trailz/licenses/" data-fallback="../images/trailz/licenses.jpg" role="img" aria-label="Sixteen driver license skins, swaying like in game"></canvas>
     <figcaption>Designed skins and implemented a player bragging feature that lets players show off achievements through collectible driver licenses, handling both the graphic design and the in-engine implementation.</figcaption>
   </figure>
   <figure>
@@ -192,6 +192,7 @@ vec3 frag(vec2 uv) {
 <footer class="next"><a href="../">← All work</a><a href="vfx.html">VFX →</a></footer>
 <script src="../js/shaders.js?v=914f250c" defer></script>
 <script src="../js/cards.js?v=e51628b2" defer></script>
+<script src="../js/licenses.js?v=0fe636f8" defer></script>
 <script src="../js/theme.js?v=129fc5a3" defer></script>
 <script src="../js/ascii.js?v=4d5c533b" defer></script>
 </body>
