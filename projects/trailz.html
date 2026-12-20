@@ -78,9 +78,9 @@
         <label>Width <input type="range" data-u="boltWidth" min="0.05" max="0.9" step="0.01" value="0.35"></label>
       </div>
       <div class="step">
-        <div class="phone"><canvas data-glsl="s7" aria-label="Animated circles"></canvas></div>
-        <p>6. Add the circles animation</p>
-        <label>Rings <input type="range" data-u="rings" min="2" max="20" step="1" value="8"></label>
+        <div class="phone"><canvas data-glsl="s7" aria-label="The full shader in the blue card drop tier, with animated circles"></canvas></div>
+        <p>6. All together: the blue card drop tier, plus the circles animation</p>
+        <label>Rings <input type="range" data-u="rings" min="2" max="20" step="1" value="5"></label>
         <label>Speed <input type="range" data-u="speed" min="0" max="2" step="0.01" value="0.5"></label>
         <label>Width <input type="range" data-u="width" min="0.02" max="0.25" step="0.005" value="0.05"></label>
       </div>
@@ -130,10 +130,23 @@ vec3 frag(vec2 uv) {
 }
 </script>
 <script type="x-shader/x-fragment" id="s7">
-uniform float rings, speed, width;
+// the whole shader, coloured like the blue (second) card drop tier from the game's
+// DropCardUnpackScreen; its shape follows every slider in steps 1-5, plus the rings here
+uniform float rings, speed, width, arms, boltWidth;
+const vec3 BG = vec3(0.0235, 0.7216, 1.0);
+const vec3 LINES = vec3(0.0, 0.8471, 1.0);
+const vec3 NOISE = vec3(0.4627, 1.0, 0.8471);
+const vec3 CIRCLE = vec3(0.0941, 0.4627, 0.4431);
 vec3 frag(vec2 uv) {
-  float d = abs(fract(polarUV(uv).x * rings - t * speed) - 0.5);
-  return vec3(0.75, 0.1, 0.65) * (1.0 - smoothstep(width * 0.4, width, d));
+  vec2 p = polarUV(uv);
+  float idx = stepIndex(uv);
+  float d = abs(fract(steppedUV(uv).y * arms) - 0.5) * 2.0;
+  float bolt = 1.0 - smoothstep(boltWidth - 0.04, boltWidth + 0.04, d);
+  vec3 col = mix(BG * 0.55, BG, mod(idx, 2.0) * 0.35 + 0.65);
+  col = mix(col, mix(LINES, NOISE, 0.5), bolt);
+  float r = abs(fract(p.x * rings - t * speed) - 0.5);
+  col += CIRCLE * 2.0 * (1.0 - smoothstep(width * 0.4, width, r));
+  return col;
 }
 </script>
     <figcaption>The tiered backgrounds are one screen-space shader built in layers, with parameters that give each tier its own look. Drag the sliders to play with each step.</figcaption>
