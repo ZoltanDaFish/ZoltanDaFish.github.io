@@ -176,6 +176,9 @@ void main() { vec4 c = texture(tex, uv); o = vec4(toSrgb(c.rgb / max(c.a, 1e-5))
       const info = data.textures[id];
       return textures[id] = new Promise((ok, fail) => {
         const img = new Image();
+        let tries = 0;
+        // a cold first visit fires ~110 requests next to the page's videos: retry a dropped one instead of giving up
+        img.onerror = () => ++tries < 4 ? setTimeout(() => { img.src = base + info.src + '#' + tries; }, 500 * tries) : fail(info.src);
         img.onload = () => {
           const t = gl.createTexture();
           gl.bindTexture(gl.TEXTURE_2D, t);
@@ -191,7 +194,6 @@ void main() { vec4 c = texture(tex, uv); o = vec4(toSrgb(c.rgb / max(c.a, 1e-5))
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
           ok(textures[id] = t);
         };
-        img.onerror = fail;
         img.src = base + info.src;
       });
     }
@@ -296,6 +298,7 @@ void main() { vec4 c = texture(tex, uv); o = vec4(toSrgb(c.rgb / max(c.a, 1e-5))
       const ox = FRAME.x + FRAME.w / 2, oy = FRAME.y + FRAME.h / 2;   // keep the frame centred in its cell
 
       list.forEach((li, slot) => {
+        if (!loaded.has(li)) return;
         const cx = -1 + cellW * (slot % ncols + 0.5), cy = 1 - cellH * (Math.floor(slot / ncols) + 0.5);
         const q = idle((still ? 0 : time / 1000) + phase(li));
         const n = rotate(q, [0, 0, -1]);
@@ -343,8 +346,12 @@ void main() { vec4 c = texture(tex, uv); o = vec4(toSrgb(c.rgb / max(c.a, 1e-5))
       gl.drawArrays(gl.TRIANGLES, blitFirst, 6);
     }
 
-    // load what a set of licenses needs; resolves once all of it is on the GPU
-    const load = list => Promise.all(texturesOf(list.flatMap(li => draws[li])).map(loadTexture));
+    // load each license's textures; a license is drawn as soon as all of its own are on the GPU, so the grid
+    // fills in as the files arrive instead of waiting for the last of ~110
+    const loaded = new Set();
+    const load = (list, onLicense) => list.forEach(li =>
+      Promise.all(texturesOf(draws[li]).map(loadTexture))
+        .then(() => { loaded.add(li); onLicense(li); }, e => console.error('licenses: no texture', e)));
     return { draw, load };
   }
 
@@ -358,21 +365,30 @@ void main() { vec4 c = texture(tex, uv); o = vec4(toSrgb(c.rgb / max(c.a, 1e-5))
     return c;
   }
 
+  let started = false;
   async function init() {
-    data = await fetch(base + 'licenses.json').then(r => r.json());
+    if (started) return;
+    started = true;
+    for (let tries = 0; !data; tries++) {
+      try { data = await fetch(base + 'licenses.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+      catch (e) { if (tries === 3) { console.error('licenses.json', e); return; } await new Promise(r => setTimeout(r, 500 * (tries + 1))); }
+    }
     all = data.licenses.map((_, i) => i);
     try { gridView = renderer(grid); } catch (e) { console.error('licenses', e.message); return; }
     layout();
-    await gridView.load(all);
     ready = true;
-    if (still) gridView.draw(0, all, layout());
+    // with motion off there is no loop, so draw again each time another license arrives
+    gridView.load(all, () => { if (still && visible) gridView.draw(0, all, layout()); });
   }
   addEventListener('resize', () => { if (ready && still && visible) gridView.draw(0, all, layout()); });
 
-  // load when the grid is a screen away; animate only what is on screen, at 30fps like the cards
+  // load once the page itself has finished, or sooner if the grid comes within a screen;
+  // animate only what is on screen, at 30fps like the cards
   new IntersectionObserver((entries, obs) => {
     if (entries.some(e => e.isIntersecting)) { obs.disconnect(); init(); }
   }, { rootMargin: '100% 0px' }).observe(grid);
+  const afterLoad = () => setTimeout(init, 500);
+  if (document.readyState === 'complete') afterLoad(); else addEventListener('load', afterLoad, { once: true });
   new IntersectionObserver(entries => {
     visible = entries[0].isIntersecting;
     if (ready && still && visible) gridView.draw(0, all, layout());
